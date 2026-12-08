@@ -366,11 +366,11 @@ body.crt-high-contrast .crt-screen-inner {
 
 .gutter {
   width: 48px;
-  padding: 8px 4px;
+  padding: 8px 4px 28px;
   background: #020d05;
   border-right: 1px solid var(--phosphor-dim);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 20px;
   color: #1c7a3b;
   overflow: hidden;
@@ -439,11 +439,17 @@ body.crt-high-contrast .crt-screen-inner {
   margin: 0;
   padding: 8px 10px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 400;
+  font-style: normal;
   line-height: 20px;
+  letter-spacing: 0;
+  word-spacing: 0;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
   tab-size: 4;
   white-space: pre;
-  overflow: auto;
   border: none;
   outline: none;
   resize: none;
@@ -453,11 +459,22 @@ body.crt-high-contrast .crt-screen-inner {
   pointer-events: none;
   color: var(--phosphor-main);
   z-index: 1;
+  overflow: hidden;
+  padding: 8px 10px 28px;
+}
+
+.code-lines {
+  display: block;
+  min-width: 100%;
+  width: max-content;
 }
 
 .code-line-bg {
   display: block;
-  min-height: 20px;
+  width: 100%;
+  height: 20px;
+  line-height: 20px;
+  padding-right: 28px;
 }
 
 .code-line-bg.active-exec-line {
@@ -475,16 +492,17 @@ body.crt-high-contrast .crt-screen-inner {
   color: transparent;
   caret-color: var(--phosphor-bright);
   z-index: 2;
+  overflow: auto;
   user-select: text;
 }
 
 /* SYNTAX COLORS IN PHOSPHOR PALETTE */
-.tok-kw { color: #b6ffce; font-weight: 700; }
+.tok-kw { color: #b6ffce; }
 .tok-type { color: #54ff9f; }
 .tok-pp { color: #ffcf44; }
 .tok-str { color: #90f7b8; }
 .tok-num { color: #d4ff80; }
-.tok-com { color: #19783a; font-style: italic; }
+.tok-com { color: #19783a; }
 
 .editor-footer-hint {
   display: flex;

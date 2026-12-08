@@ -295,9 +295,9 @@ int main() {
       const cls = ['code-line-bg'];
       if (activeLine === lineNo) cls.push('active-exec-line');
       if (errorLines.has(lineNo)) cls.push('error-exec-line');
-      return `<span class="${cls.join(' ')}">${highlightCppLine(ln) || ' '}</span>`;
+      return `<span class="${cls.join(' ')}">${highlightCppLine(ln)}</span>`;
     });
-    codeHighlight.innerHTML = htmlLines.join('\n') + '\n';
+    codeHighlight.innerHTML = `<div class="code-lines">${htmlLines.join('')}</div>`;
 
     // Render gutter
     const gutterHtml = lines
@@ -315,6 +315,12 @@ int main() {
     updateCursorInfo();
   }
 
+  function syncEditorScroll() {
+    codeHighlight.scrollTop = codeEditor.scrollTop;
+    codeHighlight.scrollLeft = codeEditor.scrollLeft;
+    editorGutter.scrollTop = codeEditor.scrollTop;
+  }
+
   function updateCursorInfo() {
     const pos = codeEditor.selectionStart || 0;
     const before = codeEditor.value.slice(0, pos);
@@ -322,13 +328,11 @@ int main() {
     const ln = lines.length;
     const col = lines[lines.length - 1].length + 1;
     editorCursorInfo.textContent = `LN ${ln}, COL ${col} | BP: ${breakpoints.size}`;
+    syncEditorScroll();
   }
 
-  codeEditor.addEventListener('scroll', () => {
-    codeHighlight.scrollTop = codeEditor.scrollTop;
-    codeHighlight.scrollLeft = codeEditor.scrollLeft;
-    editorGutter.scrollTop = codeEditor.scrollTop;
-  });
+  codeEditor.addEventListener('scroll', syncEditorScroll);
+  window.addEventListener('resize', syncEditorScroll);
 
   codeEditor.addEventListener('input', () => {
     errorLines.clear();

@@ -622,7 +622,7 @@ class GdbSession {
     const outFwd = toForwardSlash(this.stdoutFile);
     const inFwd = toForwardSlash(this.stdinFile);
     const argStr = this.argsText ? this.argsText.trim() + ' ' : '';
-    const runResult = await this.execAndWait(`run ${argStr}< "${inFwd}" > "${outFwd}" 2>&1`, DEBUG_STEP_TIMEOUT_MS);
+    let runResult = await this.execAndWait(`run ${argStr}< "${inFwd}" > "${outFwd}" 2>&1`, DEBUG_STEP_TIMEOUT_MS);
 
     // Remove temporary entry breakpoint if user did not place a breakpoint on that line
     if (this.mainBpId && runResult.frame) {
@@ -630,6 +630,33 @@ class GdbSession {
       if (!this.breakpoints.includes(mainLine)) {
         await this.sendMi(`-break-delete ${this.mainBpId}`, 2000);
       }
+    }
+
+    // Advance past prologue-only `main()` header/brace lines (e.g. stack-canary setup under -fstack-protector-strong)
+    const codeLines = String(this.code || '').split(/\r?\n/);
+    const isMainPrologueLine = (lineNo) => {
+      const raw = codeLines[lineNo - 1];
+      if (typeof raw !== 'string') return false;
+      const clean = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/, '').trim();
+      return clean === '{' || /\bmain\s*\([^)]*\)\s*\{?$/.test(clean);
+    };
+
+    let prologueGuard = 0;
+    while (
+      !runResult.exited &&
+      !runResult.timedOut &&
+      !runResult.signalName &&
+      runResult.frame &&
+      runResult.frame.func === 'main' &&
+      this.isUserFrame(runResult.frame) &&
+      prologueGuard < 2
+    ) {
+      const stoppedLine = parseInt(runResult.frame.line || '0', 10);
+      if (!stoppedLine || this.breakpoints.includes(stoppedLine) || !isMainPrologueLine(stoppedLine)) {
+        break;
+      }
+      prologueGuard++;
+      runResult = await this.execAndWait('-exec-next', DEBUG_STEP_TIMEOUT_MS);
     }
 
     // If user put breakpoints and wants to skip directly? Usually landing on first line of main is best UX!
@@ -1294,8 +1321,9 @@ function sendJson(res, status, data) {
 function serveStatic(req, res) {
   const urlPath = (req.url || '/').split('?')[0];
   const relPath = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
-  const resolved = path.resolve(PUBLIC_DIR, relPath);
-  if (!resolved.startsWith(path.resolve(PUBLIC_DIR))) {
+  const publicRoot = path.resolve(PUBLIC_DIR);
+  const resolved = path.resolve(publicRoot, relPath);
+  if (resolved !== publicRoot && !resolved.startsWith(publicRoot + path.sep)) {
     res.writeHead(403);
     return res.end('Forbidden');
   }
@@ -1304,14 +1332,19 @@ function serveStatic(req, res) {
     return res.end('Not Found');
   }
   const ext = path.extname(resolved).toLowerCase();
-  const mime = {
+  const mimeMap = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
     '.js': 'application/javascript; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
     '.svg': 'image/svg+xml',
     '.png': 'image/png',
-  }[ext] || 'application/octet-stream';
+  };
+  const mime = mimeMap[ext];
+  if (!mime) {
+    res.writeHead(404);
+    return res.end('Not Found');
+  }
 
   res.writeHead(200, { 'Content-Type': mime });
   fs.createReadStream(resolved).pipe(res);
@@ -1335,7 +1368,11 @@ const server = http.createServer(async (req, res) => {
         error: 'Rate limit exceeded (max 25 compile/debug requests per minute). Please wait.',
       });
     }
-    if (activeSessions.size + activeRuns.size >= MAX_CONCURRENT_JOBS) {
+    let liveRunCount = 0;
+    for (const r of activeRuns.values()) {
+      if (!r.closed) liveRunCount++;
+    }
+    if (activeSessions.size + liveRunCount >= MAX_CONCURRENT_JOBS) {
       return sendJson(res, 429, {
         ok: false,
         error: `Server busy (${MAX_CONCURRENT_JOBS} concurrent jobs active). Please retry shortly.`,
