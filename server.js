@@ -1368,7 +1368,11 @@ const server = http.createServer(async (req, res) => {
         error: 'Rate limit exceeded (max 25 compile/debug requests per minute). Please wait.',
       });
     }
-    if (activeSessions.size + activeRuns.size >= MAX_CONCURRENT_JOBS) {
+    let liveRunCount = 0;
+    for (const r of activeRuns.values()) {
+      if (!r.closed) liveRunCount++;
+    }
+    if (activeSessions.size + liveRunCount >= MAX_CONCURRENT_JOBS) {
       return sendJson(res, 429, {
         ok: false,
         error: `Server busy (${MAX_CONCURRENT_JOBS} concurrent jobs active). Please retry shortly.`,
