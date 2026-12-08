@@ -463,12 +463,17 @@ body.crt-high-contrast .crt-screen-inner {
   padding: 8px 10px 28px;
 }
 
-.code-line-bg {
+.code-lines {
   display: block;
-  height: 20px;
-  line-height: 20px;
   min-width: 100%;
   width: max-content;
+}
+
+.code-line-bg {
+  display: block;
+  width: 100%;
+  height: 20px;
+  line-height: 20px;
   padding-right: 28px;
 }
 

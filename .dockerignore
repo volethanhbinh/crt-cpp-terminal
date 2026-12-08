@@ -1,0 +1,8 @@
+.git
+.gitignore
+**/AGENTS.md
+README.md
+LICENSE
+docs
+test-suite.js
+node_modules

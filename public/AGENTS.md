@@ -4,11 +4,11 @@ Scoped guidance for agents modifying the client-side UI under `public/`. See the
 
 ## 1. Scope & Zero-Build Architecture
 
-`public/` is served statically from `/` by `serveStatic()` in [`../server.js`](../server.js) (`/` maps to `index.html`). There is **no bundler, no preprocessor, and no JS framework**:
+`public/` is served statically from `/` by `serveStatic()` in [`../server.js`](../server.js) (`/` maps to `index.html`). Only allowlisted web asset extensions (`.html`, `.css`, `.js`, `.json`, `.svg`, `.png`) are served—requests to `public/AGENTS.md` return `404` over HTTP, and [`../.dockerignore`](../.dockerignore) excludes `**/AGENTS.md` from Docker builds. There is **no bundler, no preprocessor, and no JS framework**:
 
-- [`index.html`](index.html) (282 lines): Physical CRT monitor bezel shell, 3-column workspace grid (editor, center topology + 5-tab inspector, right telemetry dashboard), and hardware bezel buttons. Loads Google Fonts (`VT323`, `Share Tech Mono`, `JetBrains Mono`) via CDN.
-- [`styles.css`](styles.css) (1,051 lines): Phosphor green CSS custom properties, CRT scanline/vignette/bezel styling, layered code editor CSS, SVG containers, and responsive breakpoint at `@media (max-width: 1180px)`.
-- [`app.js`](app.js) (1,372 lines): Single `'use strict'` IIFE managing presets, editor rendering/breakpoints, API/SSE calls, SVG pointer/heap topology, telemetry charts, keyboard shortcuts, and Web Audio SFX.
+- [`index.html`](index.html): Physical CRT monitor bezel shell, 3-column workspace grid (editor, center topology + 5-tab inspector, right telemetry dashboard), and hardware bezel buttons. Loads Google Fonts (`VT323`, `Share Tech Mono`, `JetBrains Mono`) via CDN.
+- [`styles.css`](styles.css): Phosphor green CSS custom properties, CRT scanline/vignette/bezel styling, layered code editor CSS, SVG containers, and responsive breakpoint at `@media (max-width: 1180px)`.
+- [`app.js`](app.js): Single `'use strict'` IIFE managing presets, editor rendering/breakpoints, API/SSE calls, SVG pointer/heap topology, telemetry charts, keyboard shortcuts, and Web Audio SFX.
 
 Preserve this zero-build, vanilla HTML/CSS/JS architecture unless explicitly instructed otherwise.
 
@@ -17,14 +17,14 @@ Preserve this zero-build, vanilla HTML/CSS/JS architecture unless explicitly ins
 - **Fixed element IDs**: On startup, `app.js` binds ~55 element IDs (e.g., `codeEditor`, `codeHighlight`, `editorGutter`, `topologySvg`, `terminalOutput`, `varsTableBody`, `watchesList`, `hexDumpBox`, `disasmBox`, `callStackBox`, `registersBox`, `staticSafetyBox`, `dataUsageSvg`, `systemPieSvg`, `activitySvg`, `hwBtnContrast`, `hwBtnScanline`, `hwBtnSound`, `hwBtnReset`). Never rename or remove IDs in `index.html` without updating `app.js`.
 - **Tab switching contract**: Every `.tab-btn[data-tab="<name>"]` must correspond to a `#tab-<name>` container (`terminal`, `variables`, `memory`, `disasm`, `stack`) in `switchTab()`.
 - **Body FX classes**: `body.crt-fx-on` enables scanlines and phosphor text glow; `body.crt-high-contrast` applies contrast/brightness filtering on `.crt-screen-inner`.
-- **Unused modal styles**: `.crt-modal*` rules in `styles.css` (lines 975–1010) are currently unreferenced in `index.html`.
+- **Unused modal styles**: `.crt-modal*` rules in `styles.css` are currently unreferenced in `index.html`.
 
 ## 3. Critical Editor Overlay Alignment Invariant
 
 The source editor overlays a transparent `<textarea id="codeEditor">` (`color: transparent; caret-color: var(--phosphor-bright); z-index: 2`) directly on top of `<pre id="codeHighlight">` (`pointer-events: none; z-index: 1`), aligned alongside `#editorGutter`.
 
 - **Invariant**: `#codeEditor` and `#codeHighlight` MUST keep identical `padding: 8px 10px` (with extra bottom/right scroll-parity padding on `.code-highlight` and `.gutter`), `font-family: 'JetBrains Mono', monospace`, `font-size: 13px`, `font-weight: 400`, `font-style: normal`, `line-height: 20px`, `letter-spacing: 0`, `word-spacing: 0`, `font-kerning: none`, `font-variant-ligatures: none`, `tab-size: 4`, `white-space: pre`, `margin: 0`, `border: none`, and `wrap="off"` on `#codeEditor`.
-- **Line & gutter alignment**: `.code-line-bg` must use fixed `height: 20px; line-height: 20px;` and `renderEditor()` MUST join line spans with `htmlLines.join('')` (never `\n`, which would add blank 20px lines between `display: block` spans inside `white-space: pre`). `.gutter` (`padding: 8px 4px 28px`) and `.gutter-line` (`height: 20px`) must stay matched, and `syncEditorScroll()` must keep `codeHighlight` (`overflow: hidden`) and `editorGutter` synced with `codeEditor`.
+- **Line & gutter alignment**: `renderEditor()` wraps lines inside `<div class="code-lines">` (`min-width: 100%; width: max-content;`) and joins line spans with `htmlLines.join('')` (never `\n`, which would add blank 20px lines between `display: block` spans inside `white-space: pre`). `.code-line-bg` must use fixed `width: 100%; height: 20px; line-height: 20px;`, `.gutter` (`padding: 8px 4px 28px`) and `.gutter-line` (`height: 20px`) must stay matched, and `syncEditorScroll()` (wired to `scroll`, `resize`, and `updateCursorInfo()`) must keep `codeHighlight` (`overflow: hidden`) and `editorGutter` synced with `codeEditor`.
 - Changing any of these values in only one place will misalign the cursor, syntax colors, breakpoint dots (`●`), and active execution line highlight.
 
 ## 4. Execution Modes & Backend Endpoints Used

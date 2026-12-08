@@ -1294,8 +1294,9 @@ function sendJson(res, status, data) {
 function serveStatic(req, res) {
   const urlPath = (req.url || '/').split('?')[0];
   const relPath = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
-  const resolved = path.resolve(PUBLIC_DIR, relPath);
-  if (!resolved.startsWith(path.resolve(PUBLIC_DIR))) {
+  const publicRoot = path.resolve(PUBLIC_DIR);
+  const resolved = path.resolve(publicRoot, relPath);
+  if (resolved !== publicRoot && !resolved.startsWith(publicRoot + path.sep)) {
     res.writeHead(403);
     return res.end('Forbidden');
   }
@@ -1304,14 +1305,19 @@ function serveStatic(req, res) {
     return res.end('Not Found');
   }
   const ext = path.extname(resolved).toLowerCase();
-  const mime = {
+  const mimeMap = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
     '.js': 'application/javascript; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
     '.svg': 'image/svg+xml',
     '.png': 'image/png',
-  }[ext] || 'application/octet-stream';
+  };
+  const mime = mimeMap[ext];
+  if (!mime) {
+    res.writeHead(404);
+    return res.end('Not Found');
+  }
 
   res.writeHead(200, { 'Content-Type': mime });
   fs.createReadStream(resolved).pipe(res);

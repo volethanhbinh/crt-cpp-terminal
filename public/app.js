@@ -297,7 +297,7 @@ int main() {
       if (errorLines.has(lineNo)) cls.push('error-exec-line');
       return `<span class="${cls.join(' ')}">${highlightCppLine(ln)}</span>`;
     });
-    codeHighlight.innerHTML = htmlLines.join('');
+    codeHighlight.innerHTML = `<div class="code-lines">${htmlLines.join('')}</div>`;
 
     // Render gutter
     const gutterHtml = lines
@@ -313,7 +313,6 @@ int main() {
       .join('');
     editorGutter.innerHTML = gutterHtml;
     updateCursorInfo();
-    syncEditorScroll();
   }
 
   function syncEditorScroll() {
@@ -333,6 +332,7 @@ int main() {
   }
 
   codeEditor.addEventListener('scroll', syncEditorScroll);
+  window.addEventListener('resize', syncEditorScroll);
 
   codeEditor.addEventListener('input', () => {
     errorLines.clear();

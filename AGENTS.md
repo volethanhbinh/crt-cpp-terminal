@@ -15,8 +15,8 @@ Guidance for AI coding agents working anywhere in the `crt-cpp-terminal` reposit
 
 | Path | Role |
 | --- | --- |
-| [`server.js`](server.js) | Single-file Node HTTP server, static file server, `g++` compiler wrapper, static C++ analyzer, `objdump` parser, GDB MI2 parser + `GdbSession` controller, and interactive SSE runner (1,819 lines). |
-| [`test-suite.js`](test-suite.js) | Automated Node `assert` API integration test suite (216 lines). |
+| [`server.js`](server.js) | Single-file Node HTTP server, static file server, `g++` compiler wrapper, static C++ analyzer, `objdump` parser, GDB MI2 parser + `GdbSession` controller, and interactive SSE runner. |
+| [`test-suite.js`](test-suite.js) | Automated Node `assert` API integration test suite. |
 | [`public/`](public/AGENTS.md) | Frontend UI (`index.html`, `styles.css`, `app.js`). See [`public/AGENTS.md`](public/AGENTS.md). |
 | [`docs/`](docs/AGENTS.md) | Documentation assets (`preview.png`). See [`docs/AGENTS.md`](docs/AGENTS.md). |
 | [`package.json`](package.json) | Zero-dependency manifest (`npm start`, `npm test`). |
@@ -37,8 +37,8 @@ Guidance for AI coding agents working anywhere in the `crt-cpp-terminal` reposit
   ```
   Runs `node test-suite.js`, which imports `{ server }` from `./server` and binds to `127.0.0.1:0`.
 - **Docker / Render deployment**:
-  - `Dockerfile` runs as non-root `crtuser` (UID `10001`), sets `NODE_ENV=production` and `PORT=10000`, exposes `10000`, and copies only `package.json`, `server.js`, and `public/`.
-  - **Deployment rule**: If you split backend logic into new files or directories, update `Dockerfile` `COPY` instructions accordingly.
+  - `Dockerfile` runs as non-root `crtuser` (UID `10001`), sets `NODE_ENV=production` and `PORT=10000`, exposes `10000`, and copies only `package.json`, `server.js`, and `public/` (`.dockerignore` excludes `.git`, `**/AGENTS.md`, `docs`, `test-suite.js`, and `node_modules`).
+  - **Deployment rule**: If you split backend logic into new files or directories, update `Dockerfile` `COPY` instructions (and `.dockerignore` if needed) accordingly.
 
 ## 4. Backend Architecture (`server.js`)
 
@@ -68,7 +68,7 @@ Guidance for AI coding agents working anywhere in the `crt-cpp-terminal` reposit
 | `POST /api/debug/start` | Compiles (`-g -O0 -fno-omit-frame-pointer`) and starts a `GdbSession`; returns initial `state`. |
 | `POST /api/debug/action` | Operates on `sessionId`: `next`, `step`, `finish`, `continue`, `stop`, `eval` (expression <= 200 chars), `memory` (`length` clamped 16–256, default 64), `breakpoints`, `watches` (max 12). Auto-kills session on `exited` or `timeout`. |
 | `POST /api/debug/trace` | Runs an ephemeral `GdbSession` auto-stepping (`step`) up to `maxSteps` (clamped 5–60, default 45); always kills the session in `finally`. |
-| `GET /*` | Static file serving from `public/` (`/` -> `public/index.html`). |
+| `GET /*` | Static file serving from `public/` (`/` -> `public/index.html`), enforcing a `path.sep` boundary and serving only allowlisted web extensions (`.html`, `.css`, `.js`, `.json`, `.svg`, `.png`); requests for `.md` (such as `/AGENTS.md`) return `404`. |
 
 ## 6. Resource Limits, Rate Limiting & Security Boundaries
 
@@ -85,8 +85,7 @@ Guidance for AI coding agents working anywhere in the `crt-cpp-terminal` reposit
 ## 7. Known Pitfalls & Quirk Inventory
 
 - **Toolchain stepping variance in `test-suite.js`**: Test #3 (`POST /api/debug/start` + 3x `next`) assumes `-break-insert main` lands directly on the first statement inside `main()`. On newer toolchains (such as Ubuntu GCC 15.2 + GDB 17.1 with `-fno-omit-frame-pointer`), GDB pauses on the `int main() {` line first, so 3 `next` steps stop before `Node* head = new Node{99, nullptr};` executes and `*p + head->val` evaluates uninitialized memory instead of `141`. Keep this toolchain sensitivity in mind when running or diagnosing `npm test`.
-- **Optimization flag overridden during Run**: `compileCpp()` forces `-O0` whenever `debug: true` (`server.js:1200`), and `/api/compile-run` and `/api/run/start` both pass `debug: true` (to populate `objdump -d -S`), so user-selected `-O2`/`-O3` options are effectively ignored unless `compileCpp()` decouples `-g` from optimization level.
-- **`GdbSession` args & sandboxing**: `GdbSession.init()` interpolates `this.argsText` directly into GDB's `run` command (`server.js:625`) and spawns `gdb` without `prlimit`. Handle `argsText` carefully if hardening debug execution.
+- **Optimization flag overridden during Run**: `compileCpp()` forces `-O0` whenever `debug: true`, and `/api/compile-run` and `/api/run/start` both pass `debug: true` (to populate `objdump -d -S`), so user-selected `-O2`/`-O3` options are effectively ignored unless `compileCpp()` decouples `-g` from optimization level.
+- **`GdbSession` args & sandboxing**: `GdbSession.init()` interpolates `this.argsText` directly into GDB's `run` command and spawns `gdb` without `prlimit`. Handle `argsText` carefully if hardening debug execution.
 - **`/api/run/input` idle timer reset**: `/api/run/input` resets `run.timer` with a bare `SIGKILL` callback instead of calling `resetIdleTimer()`, so an idle timeout triggered after stdin input emits `timedOut: false` from the `close` listener rather than `timedOut: true`.
-- **`serveStatic` prefix check**: `serveStatic()` checks `resolved.startsWith(path.resolve(PUBLIC_DIR))` without a trailing `path.sep`; do not create sibling directories whose names start with `public`.
 - **Frontend/backend contract sync**: Keep JSON fields returned by `buildState()`, `/api/run/*`, `/api/health`, and `ALLOWED_STDS`/`ALLOWED_OPTS` synchronized with `public/app.js`, `public/index.html`, and `test-suite.js`.
