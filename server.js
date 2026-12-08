@@ -622,7 +622,7 @@ class GdbSession {
     const outFwd = toForwardSlash(this.stdoutFile);
     const inFwd = toForwardSlash(this.stdinFile);
     const argStr = this.argsText ? this.argsText.trim() + ' ' : '';
-    const runResult = await this.execAndWait(`run ${argStr}< "${inFwd}" > "${outFwd}" 2>&1`, DEBUG_STEP_TIMEOUT_MS);
+    let runResult = await this.execAndWait(`run ${argStr}< "${inFwd}" > "${outFwd}" 2>&1`, DEBUG_STEP_TIMEOUT_MS);
 
     // Remove temporary entry breakpoint if user did not place a breakpoint on that line
     if (this.mainBpId && runResult.frame) {
@@ -630,6 +630,33 @@ class GdbSession {
       if (!this.breakpoints.includes(mainLine)) {
         await this.sendMi(`-break-delete ${this.mainBpId}`, 2000);
       }
+    }
+
+    // Advance past prologue-only `main()` header/brace lines (e.g. stack-canary setup under -fstack-protector-strong)
+    const codeLines = String(this.code || '').split(/\r?\n/);
+    const isMainPrologueLine = (lineNo) => {
+      const raw = codeLines[lineNo - 1];
+      if (typeof raw !== 'string') return false;
+      const clean = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/, '').trim();
+      return clean === '{' || /\bmain\s*\([^)]*\)\s*\{?$/.test(clean);
+    };
+
+    let prologueGuard = 0;
+    while (
+      !runResult.exited &&
+      !runResult.timedOut &&
+      !runResult.signalName &&
+      runResult.frame &&
+      runResult.frame.func === 'main' &&
+      this.isUserFrame(runResult.frame) &&
+      prologueGuard < 2
+    ) {
+      const stoppedLine = parseInt(runResult.frame.line || '0', 10);
+      if (!stoppedLine || this.breakpoints.includes(stoppedLine) || !isMainPrologueLine(stoppedLine)) {
+        break;
+      }
+      prologueGuard++;
+      runResult = await this.execAndWait('-exec-next', DEBUG_STEP_TIMEOUT_MS);
     }
 
     // If user put breakpoints and wants to skip directly? Usually landing on first line of main is best UX!
