@@ -16,7 +16,8 @@ Guidance for AI coding agents working anywhere in the `crt-cpp-terminal` reposit
 | Path | Role |
 | --- | --- |
 | [`server.js`](server.js) | Single-file Node HTTP server, static file server, `g++` compiler wrapper, static C++ analyzer, `objdump` parser, GDB MI2 parser + `GdbSession` controller, and interactive SSE runner. |
-| [`test-suite.js`](test-suite.js) | Automated Node `assert` API integration test suite. |
+| [`test-suite.js`](test-suite.js) | Automated Node `assert` API smoke integration test suite. |
+| [`test-comprehensive.js`](test-comprehensive.js) | Extended automated test suite covering unit, HTTP/security, compile/run, SSE, GDB MI2, and time-travel trace scenarios. |
 | [`public/`](public/AGENTS.md) | Frontend UI (`index.html`, `styles.css`, `app.js`). See [`public/AGENTS.md`](public/AGENTS.md). |
 | [`docs/`](docs/AGENTS.md) | Documentation assets (`preview.png`). See [`docs/AGENTS.md`](docs/AGENTS.md). |
 | [`package.json`](package.json) | Zero-dependency manifest (`npm start`, `npm test`). |
@@ -34,10 +35,11 @@ Guidance for AI coding agents working anywhere in the `crt-cpp-terminal` reposit
 - **Run backend tests**:
   ```bash
   npm test
+  npm run test:full
   ```
-  Runs `node test-suite.js`, which imports `{ server }` from `./server` and binds to `127.0.0.1:0`.
+  `npm test` runs `node test-suite.js` (smoke suite), and `npm run test:full` runs `node test-comprehensive.js`; both import `{ server }` from `./server` and bind to `127.0.0.1:0`.
 - **Docker / Render deployment**:
-  - `Dockerfile` runs as non-root `crtuser` (UID `10001`), sets `NODE_ENV=production` and `PORT=10000`, exposes `10000`, and copies only `package.json`, `server.js`, and `public/` (`.dockerignore` excludes `.git`, `**/AGENTS.md`, `docs`, `test-suite.js`, and `node_modules`).
+  - `Dockerfile` runs as non-root `crtuser` (UID `10001`), sets `NODE_ENV=production` and `PORT=10000`, exposes `10000`, and copies only `package.json`, `server.js`, and `public/` (`.dockerignore` excludes `.git`, `**/AGENTS.md`, `docs`, `test-*.js`, and `node_modules`).
   - **Deployment rule**: If you split backend logic into new files or directories, update `Dockerfile` `COPY` instructions (and `.dockerignore` if needed) accordingly.
 
 ## 4. Backend Architecture (`server.js`)

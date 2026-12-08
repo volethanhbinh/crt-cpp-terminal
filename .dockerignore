@@ -4,5 +4,5 @@
 README.md
 LICENSE
 docs
-test-suite.js
+test-*.js
 node_modules
